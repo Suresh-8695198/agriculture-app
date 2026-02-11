@@ -1,36 +1,65 @@
-from rest_framework.views import APIView
+from rest_framework import status, generics
 from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
-from .serializers import GoogleAuthSerializer
+from django.contrib.auth import get_user_model
+from .serializers import UserRegistrationSerializer, UserLoginSerializer
 
-class GoogleSignInView(APIView):
+User = get_user_model()
+
+class RegisterView(generics.CreateAPIView):
     """
-    Client sends Firebase ID Token (from Google Sign In).
-    Server verifies it -> Returns JWT (Access + Refresh) + User Data
+    Register a new user with mobile number and password.
+    """
+    queryset = User.objects.all()
+    permission_classes = [AllowAny]
+    serializer_class = UserRegistrationSerializer
+
+class LoginView(APIView):
+    """
+    Login with mobile number and password.
+    Returns JWT tokens.
     """
     permission_classes = [AllowAny]
+    serializer_class = UserLoginSerializer
 
-    def post(self, request):
-        serializer = GoogleAuthSerializer(data=request.data)
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data['user']
         
-        if serializer.is_valid():
-            user = serializer.validated_data
-            
-            # Generate Valid Tokens for Django Auth
-            refresh = RefreshToken.for_user(user)
-            
-            return Response({
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-                'user': {
-                    'email': user.email,
-                    'name': f"{user.first_name} {user.last_name}",
-                    'photo_url': user.photo_url,
-                    'is_verified': user.is_verified
-                },
-                'message': "Google Authentication Successful"
-            }, status=status.HTTP_200_OK)
+        refresh = RefreshToken.for_user(user)
+
+        return Response({
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user': {
+                'id': user.id,
+                'phone_number': user.phone_number,
+                'name': user.phone_number,
+                'email': user.email,
+                'role': user.role
+            },
+            'message': 'Login Successful'
+        }, status=status.HTTP_200_OK)
+
+class UpdateRoleView(APIView):
+    """
+    Update the user's role.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        role = request.data.get('role')
+        if role not in ['farmer', 'supplier', 'consumer']:
+            return Response({'error': 'Invalid role'}, status=status.HTTP_400_BAD_REQUEST)
         
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        user = request.user
+        user.role = role
+        user.save()
+        
+        return Response({
+            'message': 'Role updated successfully',
+            'role': user.role
+        }, status=status.HTTP_200_OK)

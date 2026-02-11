@@ -2,31 +2,29 @@ from django.contrib.auth.models import BaseUserManager
 
 class CustomUserManager(BaseUserManager):
     """
-    Custom user manager where email is the unique identifier
-    for authentication instead of usernames.
+    Custom user manager where phone_number is the unique identifier
+    for authentication instead of usernames/emails.
     """
-    def create_user(self, email, password=None, **extra_fields):
+    def create_user(self, phone_number, password=None, **extra_fields):
         """
-        Create and save a User with the given email and password.
+        Create and save a User with the given phone_number and password.
         """
-        if not email:
-            raise ValueError(('The Email must be set'))
+        if not phone_number:
+            raise ValueError(('The Phone Number must be set'))
         
-        email = self.normalize_email(email)
-        user = self.model(email=email, **extra_fields)
+        user = self.model(phone_number=phone_number, **extra_fields)
         
-        # We don't really use passwords for Google Auth users, but Django requires one for AbstractUser
         if password:
             user.set_password(password)
         else:
-            user.set_unusable_password()
+            raise ValueError('Password is required')
             
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, email, password, **extra_fields):
+    def create_superuser(self, phone_number, password, **extra_fields):
         """
-        Create and save a SuperUser with the given email and password.
+        Create and save a SuperUser with the given phone_number and password.
         """
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
@@ -37,4 +35,4 @@ class CustomUserManager(BaseUserManager):
         if extra_fields.get('is_superuser') is not True:
             raise ValueError(('Superuser must have is_superuser=True.'))
 
-        return self.create_user(email, password, **extra_fields)
+        return self.create_user(phone_number, password, **extra_fields)

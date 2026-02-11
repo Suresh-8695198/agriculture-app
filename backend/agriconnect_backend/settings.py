@@ -62,9 +62,9 @@ WSGI_APPLICATION = 'agriconnect_backend.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'agriconnect_db',
+        'NAME': 'agriculture_db',
         'USER': 'postgres',      # Default user
-        'PASSWORD': 'password',  # Default password - Change this!
+        'PASSWORD': 'postgres',  # Default password - Change this!
         'HOST': 'localhost',
         'PORT': '5432',
     }

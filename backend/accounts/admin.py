@@ -4,22 +4,21 @@ from .models import CustomUser
 
 class CustomUserAdmin(UserAdmin):
     model = CustomUser
-    list_display = ('email', 'first_name', 'last_name', 'is_staff', 'is_active', 'google_uid')
+    list_display = ('phone_number', 'email', 'first_name', 'last_name', 'is_staff', 'is_active')
     list_filter = ('is_staff', 'is_active')
     fieldsets = (
-        (None, {'fields': ('email', 'password')}),
-        ('Personal Info', {'fields': ('first_name', 'last_name', 'phone_number', 'photo_url')}),
-        ('Google Auth', {'fields': ('google_uid',)}),
+        (None, {'fields': ('phone_number', 'password')}),
+        ('Personal Info', {'fields': ('first_name', 'last_name', 'email')}),
         ('Permissions', {'fields': ('is_staff', 'is_active', 'is_superuser', 'groups', 'user_permissions')}),
         ('Important dates', {'fields': ('last_login', 'date_joined')}),
     )
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('email', 'first_name', 'last_name', 'is_staff', 'is_active')}
+            'fields': ('phone_number', 'first_name', 'last_name', 'email', 'is_staff', 'is_active')}
         ),
     )
-    search_fields = ('email', 'first_name', 'last_name')
-    ordering = ('email',)
+    search_fields = ('phone_number', 'email', 'first_name', 'last_name')
+    ordering = ('phone_number',)
 
 admin.site.register(CustomUser, CustomUserAdmin)

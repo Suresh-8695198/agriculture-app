@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react';
 import { Dimensions, Image, StyleSheet, Text, View } from 'react-native';
 import Animated, {
     Easing,
-    runOnJS,
     useAnimatedStyle,
     useSharedValue,
     withDelay,
@@ -74,7 +73,7 @@ export default function SplashScreen() {
 
     // 4. Navigate
     const navTimer = setTimeout(() => {
-      runOnJS(navigateToLanguage)();
+      checkAuthAndNavigate();
     }, 4500);
 
     return () => {
@@ -82,8 +81,29 @@ export default function SplashScreen() {
     };
   }, []);
 
-  const navigateToLanguage = () => {
+  const checkAuthAndNavigate = async () => {
+    // Force start from the beginning for testing purposes
     router.replace('/language-selection');
+    
+    /* 
+    // Auto-login logic (Disabled for now)
+    try {
+        const token = await AsyncStorage.getItem('userToken');
+        const userData = await AsyncStorage.getItem('userData');
+        if (token && userData) {
+            const user = JSON.parse(userData);
+            if (!user.role || user.role === 'pending') {
+                router.replace('/role-selection');
+            } else {
+                router.replace('/(tabs)');
+            }
+        } else {
+            router.replace('/language-selection');
+        }
+    } catch (e) {
+        router.replace('/language-selection');
+    }
+    */
   };
 
   // Styles

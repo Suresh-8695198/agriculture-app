@@ -1,59 +1,50 @@
 from rest_framework import serializers
-from django.contrib.auth import get_user_model
-from firebase_admin import auth
+from django.contrib.auth import get_user_model, authenticate
 
 User = get_user_model()
 
-class GoogleAuthSerializer(serializers.Serializer):
-    """
-    Serializer to validate Firebase ID Token for Google Sign-In.
-    Returns the user instance.
-    """
-    id_token = serializers.CharField(required=True)
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ('phone_number', 'password', 'email', 'role')
+        extra_kwargs = {
+            'phone_number': {'required': True},
+            'password': {'min_length': 6},
+            'role': {'required': False}
+        }
+
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            phone_number=validated_data['phone_number'],
+            password=validated_data['password'],
+            email=validated_data.get('email', ''),
+            role=validated_data.get('role', 'pending'),
+        )
+        return user
+
+class UserLoginSerializer(serializers.Serializer):
+    phone_number = serializers.CharField()
+    password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
-        id_token = attrs.get('id_token')
-        
-        try:
-            # Verify the ID token using Firebase Admin SDK
-            decoded_token = auth.verify_id_token(id_token)
-            uid = decoded_token['uid']
-            email = decoded_token.get('email')
-            name = decoded_token.get('name', '')
-            picture = decoded_token.get('picture', '')
+        phone_number = attrs.get('phone_number')
+        password = attrs.get('password')
 
-            if not email:
-                raise serializers.ValidationError("Valid email not found in token.")
+        if phone_number and password:
+            user = authenticate(username=phone_number, password=password)
+            if not user:
+                # Try to see if user exists but wrong password, or user doesn't exist
+                if not User.objects.filter(phone_number=phone_number).exists():
+                    raise serializers.ValidationError("User with this phone number does not exist.")
+                raise serializers.ValidationError("Incorrect password.")
             
-            # Check or create user - email is unique
-            user, created = User.objects.get_or_create(
-                email=email,
-                defaults={
-                    'username': None,
-                    'first_name': name.split(' ')[0] if name else '',
-                    'last_name': ' '.join(name.split(' ')[1:]) if name else '',
-                    'google_uid': uid,
-                    'photo_url': picture,
-                    'is_verified': True, # Google emails are verified
-                    'is_active': True 
-                }
-            )
-            
-            # Update user info if existing user logs in
-            if not created:
-                if user.google_uid != uid:
-                    user.google_uid = uid
-                if picture and user.photo_url != picture:
-                    user.photo_url = picture
-                user.save()
-                
-            return user
-            
-        except auth.InvalidIdTokenError:
-            raise serializers.ValidationError("Invalid Firebase ID Token.")
-        except auth.ExpiredIdTokenError:
-            raise serializers.ValidationError("Expired Firebase ID Token.")
-        except auth.RevokedIdTokenError:
-            raise serializers.ValidationError("Revoked Firebase ID Token.")
-        except Exception as e:
-            raise serializers.ValidationError(f"Authentication Failed: {str(e)}")
+            if not user.is_active:
+                raise serializers.ValidationError("User account is disabled.")
+
+            attrs['user'] = user
+        else:
+            raise serializers.ValidationError("Must include 'phone_number' and 'password'.")
+
+        return attrs
